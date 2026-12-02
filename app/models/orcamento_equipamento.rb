@@ -13,6 +13,12 @@ class OrcamentoEquipamento < ApplicationRecord
 
   def equipamento_deve_pertencer_ao_cliente_do_orcamento
     return if orcamento.blank? || equipamento.blank?
+
+    if orcamento.cliente_id.blank?
+      errors.add(:equipamento_id, "não pode ser vinculado a um orçamento sem cliente")
+      return
+    end
+
     return if orcamento.cliente_id == equipamento.cliente_id
 
     errors.add(:equipamento_id, "deve pertencer ao mesmo cliente do orçamento")

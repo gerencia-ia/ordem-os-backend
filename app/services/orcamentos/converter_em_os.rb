@@ -27,7 +27,7 @@ module Orcamentos
           observacao: resolver_observacao,
           valor_total: @orcamento.valor_total,
           custo_estimado: @orcamento.valor_total,
-          equipamento_ids: @orcamento.equipamento_ids,
+          equipamento_ids: (@orcamento.equipamento_ids + @orcamento.orcamento_servicos.filter_map(&:equipamento_id)).uniq,
           user_ids: tecnico_ids,
           os_servicos_attributes: montar_servicos_attributes,
           os_materiais_attributes: montar_materiais_attributes
@@ -48,6 +48,18 @@ module Orcamentos
 
       unless @orcamento.aprovado?
         raise Error, "Apenas orçamentos aprovados podem ser convertidos em Ordem de Serviço"
+      end
+
+      if @orcamento.cliente_id.blank?
+        raise Error, "Para converter em Ordem de Serviço, vincule um cliente ao orçamento"
+      end
+
+      if @orcamento.endereco_id.blank?
+        raise Error, "Para converter em Ordem de Serviço, vincule um endereço de atendimento ao orçamento"
+      end
+
+      if @orcamento.orcamento_servicos.any? { |s| s.equipamento_id.nil? }
+        raise Error, "Para converter em Ordem de Serviço, todos os serviços devem estar associados a um equipamento"
       end
     end
 

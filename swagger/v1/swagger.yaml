@@ -1112,8 +1112,8 @@ paths:
       summary: Cria um novo orçamento
       tags:
       - Orçamentos
-      description: Cria um novo orçamento vinculado a cliente, endereço, equipamentos,
-        serviços por andar e materiais.
+      description: Cria um novo orçamento exigindo ao menos um serviço por andar.
+        Cliente, endereço, equipamentos e materiais são opcionais.
       operationId: createOrcamento
       parameters: []
       responses:
@@ -1146,9 +1146,11 @@ paths:
                   properties:
                     cliente_id:
                       type: integer
+                      nullable: true
                       example: 1
                     endereco_id:
                       type: integer
+                      nullable: true
                       example: 1
                     status:
                       type: string
@@ -1183,6 +1185,7 @@ paths:
                         properties:
                           equipamento_id:
                             type: integer
+                            nullable: true
                             example: 1
                           valor_por_andar_id:
                             type: integer
@@ -1190,6 +1193,8 @@ paths:
                           quantidade:
                             type: integer
                             example: 1
+                        required:
+                        - valor_por_andar_id
                     orcamento_materiais_attributes:
                       type: array
                       items:
@@ -1207,8 +1212,7 @@ paths:
                             format: decimal
                             example: 140.0
                   required:
-                  - cliente_id
-                  - endereco_id
+                  - orcamento_servicos_attributes
               required:
               - orcamento
   "/api/v1/orcamentos/{id}":
@@ -1395,7 +1399,8 @@ paths:
               schema:
                 type: object
         '422':
-          description: Orçamento não aprovado ou já convertido
+          description: Orçamento não aprovado, já convertido ou sem cliente/endereço/equipamento
+            nos serviços
           content:
             application/json:
               schema:

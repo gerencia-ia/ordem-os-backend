@@ -8,8 +8,8 @@ class Orcamento < ApplicationRecord
 
   normalizes :condicoes_pagamento, :observacao, with: ->(s) { s&.strip }
 
-  belongs_to :cliente, inverse_of: :orcamentos
-  belongs_to :endereco, inverse_of: :orcamentos
+  belongs_to :cliente, optional: true, inverse_of: :orcamentos
+  belongs_to :endereco, optional: true, inverse_of: :orcamentos
   belongs_to :ordem_servico, optional: true, inverse_of: :orcamento
 
   has_many :orcamento_equipamentos, dependent: :destroy, inverse_of: :orcamento
@@ -29,11 +29,12 @@ class Orcamento < ApplicationRecord
   before_save :calcular_totais
 
   validates :numero_orcamento, presence: true, uniqueness: true
-  validates :cliente_id, :endereco_id, presence: true
   validates :status, presence: true, inclusion: { in: STATUSES }
   validates :desconto, numericality: { greater_than_or_equal_to: 0 }
 
+  validate :endereco_nao_pode_existir_sem_cliente
   validate :endereco_deve_pertencer_ao_cliente, if: -> { endereco_id.present? && cliente_id.present? }
+  validate :deve_possuir_ao_menos_um_servico
 
   scope :por_cliente, ->(cliente_id) { where(cliente_id: cliente_id) }
   scope :por_status, ->(status) { where(status: status) }
@@ -81,6 +82,19 @@ class Orcamento < ApplicationRecord
 
     bruto = subtotal_servicos + subtotal_materiais
     self.valor_total = [ bruto - (desconto || 0), 0 ].max
+  end
+
+  def endereco_nao_pode_existir_sem_cliente
+    return unless endereco_id.present? && cliente_id.blank?
+
+    errors.add(:endereco_id, "não pode ser informado sem um cliente")
+  end
+
+  def deve_possuir_ao_menos_um_servico
+    servicos_ativos = orcamento_servicos.reject(&:marked_for_destruction?)
+    return if servicos_ativos.any?
+
+    errors.add(:orcamento_servicos, "deve possuir ao menos um serviço")
   end
 
   def endereco_deve_pertencer_ao_cliente

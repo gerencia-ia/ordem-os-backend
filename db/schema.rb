@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_01_235000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -92,7 +92,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
 
   create_table "orcamento_servicos", force: :cascade do |t|
     t.bigint "orcamento_id", null: false
-    t.bigint "equipamento_id", null: false
+    t.bigint "equipamento_id"
     t.bigint "valor_por_andar_id", null: false
     t.integer "quantidade", default: 1, null: false
     t.string "nome_servico"
@@ -100,15 +100,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["equipamento_id"], name: "index_orcamento_servicos_on_equipamento_id"
-    t.index ["orcamento_id", "equipamento_id", "valor_por_andar_id"], name: "idx_orc_servicos_unique", unique: true
+    t.index ["orcamento_id", "equipamento_id", "valor_por_andar_id"], name: "idx_orc_servicos_unique_com_equipamento", unique: true, where: "(equipamento_id IS NOT NULL)"
+    t.index ["orcamento_id", "valor_por_andar_id"], name: "idx_orc_servicos_unique_avulso", unique: true, where: "(equipamento_id IS NULL)"
     t.index ["orcamento_id"], name: "index_orcamento_servicos_on_orcamento_id"
     t.index ["valor_por_andar_id"], name: "index_orcamento_servicos_on_valor_por_andar_id"
   end
 
   create_table "orcamentos", force: :cascade do |t|
     t.string "numero_orcamento", null: false
-    t.bigint "cliente_id", null: false
-    t.bigint "endereco_id", null: false
+    t.bigint "cliente_id"
+    t.bigint "endereco_id"
     t.bigint "ordem_servico_id"
     t.string "status", default: "rascunho", null: false
     t.date "data_validade"
