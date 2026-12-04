@@ -27,6 +27,7 @@ class Orcamento < ApplicationRecord
   before_validation :set_defaults
   before_validation :generate_numero_orcamento, on: :create
   before_save :calcular_totais
+  after_update_commit :notificar_mudanca_status, if: :saved_change_to_status?
 
   validates :numero_orcamento, presence: true, uniqueness: true
   validates :status, presence: true, inclusion: { in: STATUSES }
@@ -52,6 +53,15 @@ class Orcamento < ApplicationRecord
   end
 
   private
+
+  def notificar_mudanca_status
+    case status
+    when "aprovado"
+      Notificacoes::Disparar.orcamento_aprovado(orcamento: self)
+    when "recusado"
+      Notificacoes::Disparar.orcamento_recusado(orcamento: self)
+    end
+  end
 
   def set_defaults
     self.status ||= "rascunho"

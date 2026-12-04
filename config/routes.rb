@@ -4,6 +4,7 @@ Rails.application.routes.draw do
 
   mount Rswag::Api::Engine => "/api-docs"
   mount Rswag::Ui::Engine => "/api-docs"
+  mount ActionCable.server => "/cable"
 
   namespace :api do
     namespace :v1 do
@@ -44,6 +45,16 @@ Rails.application.routes.draw do
       end
       post "login", to: "sessions#create"
       delete "logout", to: "sessions#destroy"
+
+      resources :notificacoes, only: [ :index, :show, :destroy ] do
+        collection do
+          get :nao_lidas_count
+          patch :marcar_todas_lidas
+        end
+        member do
+          patch :marcar_lida
+        end
+      end
 
       # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 

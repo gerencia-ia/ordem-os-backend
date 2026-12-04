@@ -24,4 +24,5 @@ ActiveSupport::Inflector.inflections(:en) do |inflect|
   inflect.irregular "andar", "andares"
   inflect.irregular "material", "materiais"
   inflect.irregular "valor_por_andar", "valores_por_andares"
+  inflect.irregular "notificacao", "notificacoes"
 end

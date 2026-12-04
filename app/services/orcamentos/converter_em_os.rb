@@ -10,14 +10,14 @@ module Orcamentos
     end
 
     def call
-      @orcamento.with_lock do
+      ordem_servico = @orcamento.with_lock do
         validar_estado!
 
         status = resolver_status!
         prioridade = resolver_prioridade!
         tecnico_ids = resolver_tecnico_ids
 
-        ordem_servico = OrdemServico.create!(
+        os = OrdemServico.create!(
           cliente_id: @orcamento.cliente_id,
           endereco_id: @orcamento.endereco_id,
           status: status,
@@ -33,10 +33,13 @@ module Orcamentos
           os_materiais_attributes: montar_materiais_attributes
         )
 
-        @orcamento.update!(ordem_servico: ordem_servico, status: "convertido")
+        @orcamento.update!(ordem_servico: os, status: "convertido")
 
-        ordem_servico
+        os
       end
+
+      Notificacoes::Disparar.orcamento_convertido(orcamento: @orcamento, ordem_servico: ordem_servico)
+      ordem_servico
     end
 
     private

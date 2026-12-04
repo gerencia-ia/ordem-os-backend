@@ -11,6 +11,7 @@ class User < ApplicationRecord
   belongs_to :role
 
   has_many :sessions, dependent: :destroy
+  has_many :notificacoes, dependent: :destroy, inverse_of: :user
   has_many :os_tecnicos, dependent: :restrict_with_error, inverse_of: :user
   has_many :ordem_servicos, through: :os_tecnicos, source: :ordem_servico
   has_many :tarefas, dependent: :nullify, inverse_of: :user

@@ -29,6 +29,7 @@ class OrdemServico < ApplicationRecord
   has_one :orcamento, dependent: :nullify, inverse_of: :ordem_servico
 
   before_validation :generate_numero_ordem, on: :create
+  after_update_commit :notificar_conclusao, if: :saved_change_to_status_id?
 
   validates :status_id, :prioridade_id, :cliente_id, presence: true
   validates :endereco_id, presence: true, on: :create
@@ -56,6 +57,12 @@ class OrdemServico < ApplicationRecord
   end
 
   private
+
+  def notificar_conclusao
+    return unless [ "concluída", "concluida" ].include?(status&.nome&.downcase)
+
+    Notificacoes::Disparar.os_concluida(ordem_servico: self)
+  end
 
   def generate_numero_ordem
     return if numero_ordem.present?

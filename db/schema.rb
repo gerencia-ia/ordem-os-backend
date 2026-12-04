@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_01_235000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_04_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -67,6 +67,24 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_235000) do
     t.decimal "valor_referencia", precision: 10, scale: 2
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "notificacoes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "ator_id"
+    t.string "tipo", null: false
+    t.string "titulo", null: false
+    t.text "mensagem", null: false
+    t.string "notificavel_type"
+    t.bigint "notificavel_id"
+    t.jsonb "dados", default: {}, null: false
+    t.datetime "lida_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ator_id"], name: "index_notificacoes_on_ator_id"
+    t.index ["notificavel_type", "notificavel_id"], name: "index_notificacoes_on_notificavel"
+    t.index ["user_id", "lida_em", "created_at"], name: "idx_notificacoes_user_leitura_criacao"
+    t.index ["user_id"], name: "index_notificacoes_on_user_id"
   end
 
   create_table "orcamento_equipamentos", force: :cascade do |t|
@@ -226,6 +244,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_235000) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
+  create_table "solid_cable_messages", force: :cascade do |t|
+    t.binary "channel", null: false
+    t.binary "payload", null: false
+    t.datetime "created_at", null: false
+    t.bigint "channel_hash", null: false
+    t.index ["channel_hash"], name: "index_solid_cable_messages_on_channel_hash"
+    t.index ["created_at"], name: "index_solid_cable_messages_on_created_at"
+  end
+
   create_table "status", force: :cascade do |t|
     t.string "nome"
     t.datetime "created_at", null: false
@@ -279,6 +306,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_235000) do
   add_foreign_key "enderecos", "clientes"
   add_foreign_key "equipamentos", "andares"
   add_foreign_key "equipamentos", "clientes"
+  add_foreign_key "notificacoes", "users", column: "ator_id", on_delete: :nullify
+  add_foreign_key "notificacoes", "users", on_delete: :cascade
   add_foreign_key "orcamento_equipamentos", "equipamentos"
   add_foreign_key "orcamento_equipamentos", "orcamentos"
   add_foreign_key "orcamento_materiais", "materiais", on_delete: :nullify
