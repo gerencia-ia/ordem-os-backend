@@ -14,7 +14,7 @@ module ApplicationCable
       token = extract_token
       return reject_unauthorized_connection if token.blank?
 
-      session = Session.includes(user: :role).find_by(token: token)
+      session = Session.ativas.includes(user: :role).find_by(token: token)
       return reject_unauthorized_connection unless session&.user
 
       session.user

@@ -30,4 +30,9 @@ RSpec.describe ApplicationCable::Connection, type: :channel do
   it "rejeita a conexão com token inválido" do
     expect { connect "/cable?token=invalido" }.to have_rejected_connection
   end
+
+  it "rejeita a conexão quando a sessão está expirada" do
+    sessao_expirada = Session.create!(user: user, token: SecureRandom.hex(24), expires_at: 1.minute.ago)
+    expect { connect "/cable?token=#{sessao_expirada.token}" }.to have_rejected_connection
+  end
 end

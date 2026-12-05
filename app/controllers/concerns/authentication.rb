@@ -33,7 +33,7 @@ module Authentication
     token = token_from_header
     return nil if token.blank?
 
-    Session.includes(user: :role).find_by(token: token)
+    Session.ativas.includes(user: [ :role, :preferencia_notificacao ]).find_by(token: token)
   end
 
   def token_from_header
