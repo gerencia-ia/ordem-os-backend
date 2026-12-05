@@ -149,17 +149,19 @@ module Notificacoes
       private
 
       def gestores
-        User.joins(:role).where("LOWER(roles.nome) IN (?)", %w[administrador secretaria])
+        User.includes(:preferencia_notificacao)
+            .joins(:role)
+            .where("LOWER(roles.nome) IN (?)", %w[administrador secretaria])
       end
 
       # Ponto único de filtragem de destinatários:
       # futuras preferências por usuário/tipo (opt-out) devem ser aplicadas aqui.
       def destinatarios_elegiveis(destinatarios, tipo:, ator:)
-        _ = tipo
         Array(destinatarios)
           .compact
           .uniq(&:id)
           .reject { |user| ator.present? && user.id == ator.id }
+          .reject { |user| user.notificacao_desativada?(tipo) }
       end
 
       def broadcast_nova_notificacao(user:, notificacao:)

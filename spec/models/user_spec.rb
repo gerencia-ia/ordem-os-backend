@@ -115,4 +115,31 @@ RSpec.describe User, type: :model do
       expect(User.administradores).to include(admin)
     end
   end
+
+  describe "preferencias_notificacao" do
+    it "retorna valores padrão via preferencias_notificacao_hash mesmo sem registro salvo" do
+      user = User.create!(nome: "Novo", cpf: "77788899900", password: "password123", role: role_tecnico)
+      expect(user.preferencia_notificacao).to be_nil
+      expect(user.preferencias_notificacao_hash).to eq({
+        "exibir_toast_tempo_real" => true,
+        "tipos_desativados" => []
+      })
+      expect(user.notificacao_desativada?("os_concluida")).to be(false)
+    end
+
+    it "consulta preferencia_notificacao associada em notificacao_desativada?" do
+      user = User.create!(nome: "Teste", cpf: "77788899902", password: "password123", role: role_tecnico)
+      user.create_preferencia_notificacao!(
+        exibir_toast_tempo_real: false,
+        tipos_desativados: [ "os_concluida" ]
+      )
+
+      expect(user.notificacao_desativada?("os_concluida")).to be(true)
+      expect(user.notificacao_desativada?("orcamento_aprovado")).to be(false)
+      expect(user.preferencias_notificacao_hash).to eq({
+        "exibir_toast_tempo_real" => false,
+        "tipos_desativados" => [ "os_concluida" ]
+      })
+    end
+  end
 end

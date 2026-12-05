@@ -10,6 +10,7 @@ class User < ApplicationRecord
 
   belongs_to :role
 
+  has_one :preferencia_notificacao, dependent: :destroy, inverse_of: :user
   has_many :sessions, dependent: :destroy
   has_many :notificacoes, dependent: :destroy, inverse_of: :user
   has_many :os_tecnicos, dependent: :restrict_with_error, inverse_of: :user
@@ -39,5 +40,17 @@ class User < ApplicationRecord
 
   def role_slug
     role&.nome&.parameterize
+  end
+
+  def preferencia_notificacao_atual
+    preferencia_notificacao || build_preferencia_notificacao
+  end
+
+  def preferencias_notificacao_hash
+    preferencia_notificacao_atual.as_preferences_hash
+  end
+
+  def notificacao_desativada?(tipo)
+    preferencia_notificacao&.desativado?(tipo) || false
   end
 end

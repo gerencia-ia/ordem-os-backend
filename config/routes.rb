@@ -56,6 +56,16 @@ Rails.application.routes.draw do
         end
       end
 
+      resource :configuracoes, only: [ :show, :update ], controller: "configuracoes" do
+        patch :logo, to: "configuracoes#update_logo"
+        delete :logo, to: "configuracoes#destroy_logo"
+      end
+
+      resource :me, only: [ :show, :update ], controller: "me" do
+        patch :senha
+        patch :preferencias
+      end
+
       # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
       # Defines the root path route ("/")

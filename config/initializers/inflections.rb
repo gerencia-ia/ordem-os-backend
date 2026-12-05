@@ -25,4 +25,7 @@ ActiveSupport::Inflector.inflections(:en) do |inflect|
   inflect.irregular "material", "materiais"
   inflect.irregular "valor_por_andar", "valores_por_andares"
   inflect.irregular "notificacao", "notificacoes"
+  inflect.irregular "configuracao_sistema", "configuracoes_sistema"
+  inflect.irregular "configuracao", "configuracoes"
+  inflect.irregular "preferencia_notificacao", "preferencias_notificacao"
 end
