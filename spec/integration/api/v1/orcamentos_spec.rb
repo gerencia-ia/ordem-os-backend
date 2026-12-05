@@ -33,7 +33,7 @@ RSpec.describe "Orçamentos API", type: :request, swagger_doc: "v1/swagger.yaml"
 
     post "Cria um novo orçamento" do
       tags "Orçamentos"
-      description "Cria um novo orçamento vinculado a cliente, endereço, equipamentos, serviços por andar e materiais."
+      description "Cria um novo orçamento exigindo ao menos um serviço por andar. Cliente, endereço, equipamentos e materiais são opcionais."
       operationId "createOrcamento"
       consumes "application/json"
       produces "application/json"
@@ -44,8 +44,8 @@ RSpec.describe "Orçamentos API", type: :request, swagger_doc: "v1/swagger.yaml"
           orcamento: {
             type: :object,
             properties: {
-              cliente_id: { type: :integer, example: 1 },
-              endereco_id: { type: :integer, example: 1 },
+              cliente_id: { type: :integer, nullable: true, example: 1 },
+              endereco_id: { type: :integer, nullable: true, example: 1 },
               status: { type: :string, example: "rascunho" },
               data_validade: { type: :string, format: :date, nullable: true, example: "2026-12-31" },
               desconto: { type: :number, format: :decimal, example: 50.0 },
@@ -61,10 +61,11 @@ RSpec.describe "Orçamentos API", type: :request, swagger_doc: "v1/swagger.yaml"
                 items: {
                   type: :object,
                   properties: {
-                    equipamento_id: { type: :integer, example: 1 },
+                    equipamento_id: { type: :integer, nullable: true, example: 1 },
                     valor_por_andar_id: { type: :integer, example: 1 },
                     quantidade: { type: :integer, example: 1 }
-                  }
+                  },
+                  required: %w[valor_por_andar_id]
                 }
               },
               orcamento_materiais_attributes: {
@@ -79,7 +80,7 @@ RSpec.describe "Orçamentos API", type: :request, swagger_doc: "v1/swagger.yaml"
                 }
               }
             },
-            required: %w[cliente_id endereco_id]
+            required: %w[orcamento_servicos_attributes]
           }
         },
         required: %w[orcamento]
@@ -262,7 +263,7 @@ RSpec.describe "Orçamentos API", type: :request, swagger_doc: "v1/swagger.yaml"
         run_test!
       end
 
-      response "422", "Orçamento não aprovado ou já convertido" do
+      response "422", "Orçamento não aprovado, já convertido ou sem cliente/endereço/equipamento nos serviços" do
         schema type: :object
         run_test!
       end

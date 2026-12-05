@@ -7,7 +7,7 @@ module Api
 
       def index
         authorize! User
-        users = User.includes(:role).all
+        users = User.includes(:role, :preferencia_notificacao).all
 
         render json: users
       end

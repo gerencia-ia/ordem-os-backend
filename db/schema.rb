@@ -10,9 +10,37 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_05_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "active_storage_attachments", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.bigint "blob_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
+  end
+
+  create_table "active_storage_blobs", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "filename", null: false
+    t.string "content_type"
+    t.text "metadata"
+    t.string "service_name", null: false
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.datetime "created_at", null: false
+    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "active_storage_variant_records", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.string "variation_digest", null: false
+    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
 
   create_table "andares", force: :cascade do |t|
     t.string "descricao"
@@ -33,6 +61,28 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
     t.string "email"
     t.datetime "data_registro"
     t.date "data_ultima_visita"
+  end
+
+  create_table "configuracoes_sistema", force: :cascade do |t|
+    t.string "empresa_nome", default: "OSControl Climatização", null: false
+    t.string "empresa_razao_social"
+    t.string "empresa_cnpj"
+    t.string "empresa_telefone"
+    t.string "empresa_email"
+    t.string "empresa_endereco"
+    t.string "aparencia_tema", default: "dark", null: false
+    t.integer "orcamento_validade_padrao_dias", default: 15, null: false
+    t.text "orcamento_condicoes_pagamento_padrao", default: "Pagamento a combinar na aprovação. Garantia de 90 dias sobre os serviços executados."
+    t.text "orcamento_observacao_padrao"
+    t.boolean "orcamento_exibir_assinatura_pdf", default: true, null: false
+    t.bigint "os_prioridade_padrao_id"
+    t.integer "os_prazo_vencimento_padrao_dias"
+    t.boolean "os_exigir_laudo_conclusao", default: false, null: false
+    t.text "os_template_whatsapp", default: "Olá {{cliente}}, tudo bem? Entramos em contato a respeito da sua Ordem de Serviço."
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "aparencia_cor_primaria", default: "azul_petroleo", null: false
+    t.index ["os_prioridade_padrao_id"], name: "index_configuracoes_sistema_on_os_prioridade_padrao_id"
   end
 
   create_table "enderecos", force: :cascade do |t|
@@ -69,6 +119,24 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "notificacoes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "ator_id"
+    t.string "tipo", null: false
+    t.string "titulo", null: false
+    t.text "mensagem", null: false
+    t.string "notificavel_type"
+    t.bigint "notificavel_id"
+    t.jsonb "dados", default: {}, null: false
+    t.datetime "lida_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ator_id"], name: "index_notificacoes_on_ator_id"
+    t.index ["notificavel_type", "notificavel_id"], name: "index_notificacoes_on_notificavel"
+    t.index ["user_id", "lida_em", "created_at"], name: "idx_notificacoes_user_leitura_criacao"
+    t.index ["user_id"], name: "index_notificacoes_on_user_id"
+  end
+
   create_table "orcamento_equipamentos", force: :cascade do |t|
     t.bigint "orcamento_id", null: false
     t.bigint "equipamento_id", null: false
@@ -92,7 +160,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
 
   create_table "orcamento_servicos", force: :cascade do |t|
     t.bigint "orcamento_id", null: false
-    t.bigint "equipamento_id", null: false
+    t.bigint "equipamento_id"
     t.bigint "valor_por_andar_id", null: false
     t.integer "quantidade", default: 1, null: false
     t.string "nome_servico"
@@ -100,15 +168,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["equipamento_id"], name: "index_orcamento_servicos_on_equipamento_id"
-    t.index ["orcamento_id", "equipamento_id", "valor_por_andar_id"], name: "idx_orc_servicos_unique", unique: true
+    t.index ["orcamento_id", "equipamento_id", "valor_por_andar_id"], name: "idx_orc_servicos_unique_com_equipamento", unique: true, where: "(equipamento_id IS NOT NULL)"
+    t.index ["orcamento_id", "valor_por_andar_id"], name: "idx_orc_servicos_unique_avulso", unique: true, where: "(equipamento_id IS NULL)"
     t.index ["orcamento_id"], name: "index_orcamento_servicos_on_orcamento_id"
     t.index ["valor_por_andar_id"], name: "index_orcamento_servicos_on_valor_por_andar_id"
   end
 
   create_table "orcamentos", force: :cascade do |t|
     t.string "numero_orcamento", null: false
-    t.bigint "cliente_id", null: false
-    t.bigint "endereco_id", null: false
+    t.bigint "cliente_id"
+    t.bigint "endereco_id"
     t.bigint "ordem_servico_id"
     t.string "status", default: "rascunho", null: false
     t.date "data_validade"
@@ -193,6 +262,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
     t.index ["ordem_servico_id"], name: "index_os_tecnicos_on_ordem_servico_id"
   end
 
+  create_table "preferencias_notificacao", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.boolean "exibir_toast_tempo_real", default: true, null: false
+    t.string "tipos_desativados", default: [], null: false, array: true
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_preferencias_notificacao_on_user_id", unique: true
+  end
+
   create_table "prioridades", force: :cascade do |t|
     t.string "descricao"
     t.datetime "created_at", null: false
@@ -221,8 +299,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
     t.string "user_agent"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "remember_me", default: false, null: false
+    t.datetime "expires_at"
+    t.index ["expires_at"], name: "index_sessions_on_expires_at"
     t.index ["token"], name: "index_sessions_on_token", unique: true
     t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
+  create_table "solid_cable_messages", force: :cascade do |t|
+    t.binary "channel", null: false
+    t.binary "payload", null: false
+    t.datetime "created_at", null: false
+    t.bigint "channel_hash", null: false
+    t.index ["channel_hash"], name: "index_solid_cable_messages_on_channel_hash"
+    t.index ["created_at"], name: "index_solid_cable_messages_on_created_at"
   end
 
   create_table "status", force: :cascade do |t|
@@ -275,9 +365,14 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
     t.index ["servico_id"], name: "index_valores_por_andares_on_servico_id"
   end
 
+  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "configuracoes_sistema", "prioridades", column: "os_prioridade_padrao_id", on_delete: :nullify
   add_foreign_key "enderecos", "clientes"
   add_foreign_key "equipamentos", "andares"
   add_foreign_key "equipamentos", "clientes"
+  add_foreign_key "notificacoes", "users", column: "ator_id", on_delete: :nullify
+  add_foreign_key "notificacoes", "users", on_delete: :cascade
   add_foreign_key "orcamento_equipamentos", "equipamentos"
   add_foreign_key "orcamento_equipamentos", "orcamentos"
   add_foreign_key "orcamento_materiais", "materiais", on_delete: :nullify
@@ -301,6 +396,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_26_021739) do
   add_foreign_key "os_servicos", "valores_por_andares"
   add_foreign_key "os_tecnicos", "ordem_servicos"
   add_foreign_key "os_tecnicos", "users"
+  add_foreign_key "preferencias_notificacao", "users", on_delete: :cascade
   add_foreign_key "servicos", "categorias_servicos"
   add_foreign_key "sessions", "users"
   add_foreign_key "tarefas", "ordem_servicos"

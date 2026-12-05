@@ -73,6 +73,12 @@ Rails.application.configure do
   # Do not dump schema after migrations.
   config.active_record.dump_schema_after_migration = false
 
+  if ENV["ACTION_CABLE_ALLOWED_ORIGINS"].present?
+    config.action_cable.allowed_request_origins = ENV["ACTION_CABLE_ALLOWED_ORIGINS"].split(",").map(&:strip)
+  else
+    config.action_cable.disable_request_forgery_protection = true
+  end
+
   # Only use :id for inspections in production.
   config.active_record.attributes_for_inspect = [ :id ]
 

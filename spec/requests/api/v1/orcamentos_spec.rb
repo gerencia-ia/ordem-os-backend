@@ -51,9 +51,11 @@ RSpec.describe "Api::V1::Orcamentos", type: :request do
   end
 
   let!(:andar) { Andar.create!(descricao: "Térreo") }
+  let!(:segundo_andar) { Andar.create!(descricao: "2º Andar") }
   let!(:categoria) { CategoriasServico.create!(descricao: "Limpeza") }
   let!(:servico) { Servico.create!(nome: "Limpeza Split", tempo_servico: 90, categorias_servico: categoria) }
   let!(:valor_por_andar) { ValorPorAndar.create!(servico: servico, andar: andar, valor: 150.0) }
+  let!(:valor_segundo_andar) { ValorPorAndar.create!(servico: servico, andar: segundo_andar, valor: 220.0) }
   let!(:material) { Material.create!(nome: "Gás R410A", valor_referencia: 140.0) }
   let!(:equipamento) do
     Equipamento.create!(
@@ -81,7 +83,12 @@ RSpec.describe "Api::V1::Orcamentos", type: :request do
     end
 
     it "retorna 403 para Técnico em todas as ações" do
-      orcamento = Orcamento.create!(cliente: cliente, endereco: cliente.enderecos.first, status: "aprovado")
+      orcamento = Orcamento.create!(
+        cliente: cliente,
+        endereco: cliente.enderecos.first,
+        status: "aprovado",
+        orcamento_servicos_attributes: [ { valor_por_andar_id: valor_por_andar.id, quantidade: 1 } ]
+      )
 
       get "/api/v1/orcamentos", headers: auth_header(tecnico)
       expect(response).to have_http_status(:forbidden)
@@ -107,7 +114,8 @@ RSpec.describe "Api::V1::Orcamentos", type: :request do
           observacao: "Atendimento em horário comercial",
           equipamento_ids: [ equipamento.id ],
           orcamento_servicos_attributes: [
-            { equipamento_id: equipamento.id, valor_por_andar_id: valor_por_andar.id, quantidade: 2 }
+            { equipamento_id: equipamento.id, valor_por_andar_id: valor_por_andar.id, quantidade: 2 },
+            { equipamento_id: nil, valor_por_andar_id: valor_segundo_andar.id, quantidade: 1 }
           ],
           orcamento_materiais_attributes: [
             { material_id: material.id },
@@ -124,11 +132,11 @@ RSpec.describe "Api::V1::Orcamentos", type: :request do
       body = JSON.parse(response.body)
       expect(body["numero_orcamento"]).to start_with("ORC-")
       expect(body["status"]).to eq("enviado")
-      expect(body["subtotal_servicos"].to_f).to eq(300.0)
+      expect(body["subtotal_servicos"].to_f).to eq(520.0)
       expect(body["subtotal_materiais"].to_f).to eq(170.0)
-      expect(body["valor_total"].to_f).to eq(430.0)
+      expect(body["valor_total"].to_f).to eq(650.0)
       expect(body["equipamentos"].size).to eq(1)
-      expect(body["servicos"].size).to eq(1)
+      expect(body["servicos"].size).to eq(2)
       expect(body["materiais"].size).to eq(2)
 
       orcamento_id = body["id"]
@@ -141,29 +149,77 @@ RSpec.describe "Api::V1::Orcamentos", type: :request do
       get "/api/v1/orcamentos/#{orcamento_id}", headers: auth_header(secretaria)
       expect(response).to have_http_status(:ok)
 
-      servico_item_id = body["servicos"].first["id"]
+      servico_avulso = body["servicos"].find { |s| s["equipamento_id"].nil? }
       patch "/api/v1/orcamentos/#{orcamento_id}", params: {
         orcamento: {
           desconto: 10.0,
           orcamento_servicos_attributes: [
-            { id: servico_item_id, _destroy: true }
+            { id: servico_avulso["id"], _destroy: true }
           ]
         }
       }, headers: auth_header(secretaria), as: :json
       expect(response).to have_http_status(:ok)
       atualizado = JSON.parse(response.body)
-      expect(atualizado["subtotal_servicos"].to_f).to eq(0.0)
-      expect(atualizado["valor_total"].to_f).to eq(160.0)
+      expect(atualizado["subtotal_servicos"].to_f).to eq(300.0)
+      expect(atualizado["valor_total"].to_f).to eq(460.0)
+
+      # Rejeita remoção do último serviço ativo
+      ultimo_servico_id = atualizado["servicos"].first["id"]
+      patch "/api/v1/orcamentos/#{orcamento_id}", params: {
+        orcamento: {
+          orcamento_servicos_attributes: [
+            { id: ultimo_servico_id, _destroy: true }
+          ]
+        }
+      }, headers: auth_header(secretaria), as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
 
       delete "/api/v1/orcamentos/#{orcamento_id}", headers: auth_header(secretaria)
       expect(response).to have_http_status(:no_content)
       expect(Orcamento.find_by(id: orcamento_id)).to be_nil
     end
+
+    it "permite criar orçamento avulso sem cliente, endereço e equipamento, e rejeita orçamento sem serviços" do
+      post "/api/v1/orcamentos", params: {
+        orcamento: {
+          cliente_id: nil,
+          endereco_id: nil
+        }
+      }, headers: auth_header(secretaria), as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+
+      post "/api/v1/orcamentos", params: {
+        orcamento: {
+          cliente_id: nil,
+          endereco_id: nil,
+          observacao: "Lead rápido WhatsApp",
+          orcamento_servicos_attributes: [
+            { equipamento_id: nil, valor_por_andar_id: valor_por_andar.id, quantidade: 2 },
+            { equipamento_id: nil, valor_por_andar_id: valor_segundo_andar.id, quantidade: 1 }
+          ]
+        }
+      }, headers: auth_header(secretaria), as: :json
+
+      expect(response).to have_http_status(:created)
+      body = JSON.parse(response.body)
+      expect(body["cliente"]).to be_nil
+      expect(body["endereco"]).to be_nil
+      expect(body["subtotal_servicos"].to_f).to eq(520.0)
+      expect(body["valor_total"].to_f).to eq(520.0)
+      expect(body["servicos"].size).to eq(2)
+      expect(body["servicos"].all? { |s| s["equipamento_id"].nil? }).to be(true)
+      expect(body["servicos"].map { |s| s["andar"]["descricao"] }).to contain_exactly("Térreo", "2º Andar")
+    end
   end
 
   describe "PATCH /api/v1/orcamentos/:id/update_status" do
     it "atualiza para status válidos e rejeita status inválidos ou convertido manual" do
-      orcamento = Orcamento.create!(cliente: cliente, endereco: cliente.enderecos.first, status: "rascunho")
+      orcamento = Orcamento.create!(
+        cliente: cliente,
+        endereco: cliente.enderecos.first,
+        status: "rascunho",
+        orcamento_servicos_attributes: [ { valor_por_andar_id: valor_por_andar.id, quantidade: 1 } ]
+      )
 
       patch "/api/v1/orcamentos/#{orcamento.id}/update_status", params: { status: "aprovado" }, headers: auth_header(admin)
       expect(response).to have_http_status(:ok)
@@ -238,10 +294,77 @@ RSpec.describe "Api::V1::Orcamentos", type: :request do
     end
 
     it "rejeita conversão quando orçamento não está aprovado" do
-      orc_rascunho = Orcamento.create!(cliente: cliente, endereco: cliente.enderecos.first, status: "rascunho")
+      orc_rascunho = Orcamento.create!(
+        cliente: cliente,
+        endereco: cliente.enderecos.first,
+        status: "rascunho",
+        orcamento_servicos_attributes: [ { equipamento_id: equipamento.id, valor_por_andar_id: valor_por_andar.id, quantidade: 1 } ]
+      )
 
       post "/api/v1/orcamentos/#{orc_rascunho.id}/converter_em_os", headers: auth_header(admin)
       expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it "bloqueia conversão com 422 quando faltar cliente, endereço ou equipamento nos serviços" do
+      orc_sem_cliente = Orcamento.create!(
+        status: "aprovado",
+        orcamento_servicos_attributes: [ { valor_por_andar_id: valor_por_andar.id, quantidade: 1 } ]
+      )
+      post "/api/v1/orcamentos/#{orc_sem_cliente.id}/converter_em_os", headers: auth_header(admin)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(JSON.parse(response.body)["error"]).to include("cliente")
+
+      orc_sem_endereco = Orcamento.create!(
+        cliente: cliente,
+        status: "aprovado",
+        orcamento_servicos_attributes: [ { valor_por_andar_id: valor_por_andar.id, quantidade: 1 } ]
+      )
+      post "/api/v1/orcamentos/#{orc_sem_endereco.id}/converter_em_os", headers: auth_header(admin)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(JSON.parse(response.body)["error"]).to include("endereço")
+
+      orc_sem_equipamento = Orcamento.create!(
+        cliente: cliente,
+        endereco: cliente.enderecos.first,
+        status: "aprovado",
+        orcamento_servicos_attributes: [ { valor_por_andar_id: valor_por_andar.id, quantidade: 1 } ]
+      )
+      post "/api/v1/orcamentos/#{orc_sem_equipamento.id}/converter_em_os", headers: auth_header(admin)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(JSON.parse(response.body)["error"]).to include("equipamento")
+    end
+
+    it "permite evoluir orçamento avulso vinculando cliente, endereço e equipamento antes de converter em OS" do
+      post "/api/v1/orcamentos", params: {
+        orcamento: {
+          status: "aprovado",
+          orcamento_servicos_attributes: [
+            { equipamento_id: nil, valor_por_andar_id: valor_por_andar.id, quantidade: 1 }
+          ]
+        }
+      }, headers: auth_header(admin), as: :json
+      expect(response).to have_http_status(:created)
+      criado = JSON.parse(response.body)
+      servico_id = criado["servicos"].first["id"]
+
+      patch "/api/v1/orcamentos/#{criado['id']}", params: {
+        orcamento: {
+          cliente_id: cliente.id,
+          endereco_id: cliente.enderecos.first.id,
+          equipamento_ids: [ equipamento.id ],
+          orcamento_servicos_attributes: [
+            { id: servico_id, equipamento_id: equipamento.id, valor_por_andar_id: valor_por_andar.id, quantidade: 1 }
+          ]
+        }
+      }, headers: auth_header(admin), as: :json
+      expect(response).to have_http_status(:ok)
+
+      post "/api/v1/orcamentos/#{criado['id']}/converter_em_os", headers: auth_header(admin), as: :json
+      expect(response).to have_http_status(:created)
+      os_body = JSON.parse(response.body)
+      expect(os_body["cliente"]["id"]).to eq(cliente.id)
+      expect(os_body["equipamentos"].size).to eq(1)
+      expect(os_body["servicos"].first["equipamento_id"]).to eq(equipamento.id)
     end
   end
 end

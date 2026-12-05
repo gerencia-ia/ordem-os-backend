@@ -10,14 +10,14 @@ module Orcamentos
     end
 
     def call
-      @orcamento.with_lock do
+      ordem_servico = @orcamento.with_lock do
         validar_estado!
 
         status = resolver_status!
         prioridade = resolver_prioridade!
         tecnico_ids = resolver_tecnico_ids
 
-        ordem_servico = OrdemServico.create!(
+        os = OrdemServico.create!(
           cliente_id: @orcamento.cliente_id,
           endereco_id: @orcamento.endereco_id,
           status: status,
@@ -27,16 +27,19 @@ module Orcamentos
           observacao: resolver_observacao,
           valor_total: @orcamento.valor_total,
           custo_estimado: @orcamento.valor_total,
-          equipamento_ids: @orcamento.equipamento_ids,
+          equipamento_ids: (@orcamento.equipamento_ids + @orcamento.orcamento_servicos.filter_map(&:equipamento_id)).uniq,
           user_ids: tecnico_ids,
           os_servicos_attributes: montar_servicos_attributes,
           os_materiais_attributes: montar_materiais_attributes
         )
 
-        @orcamento.update!(ordem_servico: ordem_servico, status: "convertido")
+        @orcamento.update!(ordem_servico: os, status: "convertido")
 
-        ordem_servico
+        os
       end
+
+      Notificacoes::Disparar.orcamento_convertido(orcamento: @orcamento, ordem_servico: ordem_servico)
+      ordem_servico
     end
 
     private
@@ -48,6 +51,18 @@ module Orcamentos
 
       unless @orcamento.aprovado?
         raise Error, "Apenas orçamentos aprovados podem ser convertidos em Ordem de Serviço"
+      end
+
+      if @orcamento.cliente_id.blank?
+        raise Error, "Para converter em Ordem de Serviço, vincule um cliente ao orçamento"
+      end
+
+      if @orcamento.endereco_id.blank?
+        raise Error, "Para converter em Ordem de Serviço, vincule um endereço de atendimento ao orçamento"
+      end
+
+      if @orcamento.orcamento_servicos.any? { |s| s.equipamento_id.nil? }
+        raise Error, "Para converter em Ordem de Serviço, todos os serviços devem estar associados a um equipamento"
       end
     end
 
@@ -65,10 +80,18 @@ module Orcamentos
       if @params[:prioridade_id].present?
         Prioridade.find_by(id: @params[:prioridade_id]) || raise(Error, "Prioridade inválida")
       else
-        Prioridade.find_by("LOWER(descricao) = ?", "média") ||
+        prioridade_configurada ||
+          Prioridade.find_by("LOWER(descricao) = ?", "média") ||
           Prioridade.order(:id).first ||
           raise(Error, "Nenhuma prioridade cadastrada no sistema")
       end
+    end
+
+    def prioridade_configurada
+      prioridade_id = ConfiguracaoSistema.instancia.os_prioridade_padrao_id
+      return nil if prioridade_id.blank?
+
+      Prioridade.find_by(id: prioridade_id)
     end
 
     def resolver_tecnico_ids

@@ -24,12 +24,29 @@ RSpec.describe "Api::V1::Sessions", type: :request do
 
       expect(body).to have_key("token")
       expect(body["token"]).to be_present
+      expect(body["remember_me"]).to be(false)
+      expect(body["expires_at"]).to be_present
       expect(body["user"]["id"]).to eq(user.id)
       expect(body["user"]["cpf"]).to eq("12345678901")
 
       session = Session.find_by(token: body["token"])
       expect(session).to be_present
       expect(session.user_id).to eq(user.id)
+      expect(session.remember_me).to be(false)
+      expect(session.expires_at).to be_within(1.minute).of(12.hours.from_now)
+    end
+
+    it "cria sessão longa de 30 dias quando remember_me é true" do
+      post "/api/v1/login", params: { cpf: "12345678901", password: "password123", remember_me: true }
+
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      expect(body["remember_me"]).to be(true)
+      expect(body["expires_at"]).to be_present
+
+      session = Session.find_by(token: body["token"])
+      expect(session.remember_me).to be(true)
+      expect(session.expires_at).to be_within(1.minute).of(30.days.from_now)
     end
 
     it "aceita CPF formatado com pontos e traço" do
@@ -71,6 +88,18 @@ RSpec.describe "Api::V1::Sessions", type: :request do
 
     it "retorna 401 quando chamado sem autenticação" do
       delete "/api/v1/logout"
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
+
+  describe "Validação de expiração em requisições HTTP" do
+    it "permite acesso com sessão ativa e retorna 401 com sessão expirada" do
+      sessao_ativa = user.sessions.create!(expires_at: 1.hour.from_now)
+      get "/api/v1/me", headers: { "Authorization" => "Bearer #{sessao_ativa.token}" }
+      expect(response).to have_http_status(:ok)
+
+      sessao_expirada = user.sessions.create!(expires_at: 1.minute.ago)
+      get "/api/v1/me", headers: { "Authorization" => "Bearer #{sessao_expirada.token}" }
       expect(response).to have_http_status(:unauthorized)
     end
   end

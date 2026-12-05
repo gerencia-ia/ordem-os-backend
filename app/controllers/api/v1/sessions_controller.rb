@@ -14,13 +14,17 @@ module Api
         user = User.authenticate_by(cpf: cpf, password: params[:password])
 
         if user
+          remember_me = ActiveModel::Type::Boolean.new.cast(params[:remember_me]) || false
           session = user.sessions.create!(
             ip_address: request.remote_ip,
-            user_agent: request.user_agent
+            user_agent: request.user_agent,
+            remember_me: remember_me
           )
 
           render json: {
             token: session.token,
+            expires_at: session.expires_at,
+            remember_me: session.remember_me,
             user: UserSerializer.new(user)
           }, status: :ok
         else
