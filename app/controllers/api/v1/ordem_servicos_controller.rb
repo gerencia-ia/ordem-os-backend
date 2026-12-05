@@ -48,7 +48,12 @@ module Api
       def update
         authorize! @ordem_servico
 
-        if @ordem_servico.update(ordem_servico_params)
+        @ordem_servico.assign_attributes(ordem_servico_params)
+        if @ordem_servico.laudo_obrigatorio_pendente?
+          return render json: { error: OrdemServico::ERRO_LAUDO_OBRIGATORIO }, status: :unprocessable_entity
+        end
+
+        if @ordem_servico.save
           render json: @ordem_servico
         else
           render_validation_errors(@ordem_servico)
@@ -65,7 +70,12 @@ module Api
       def update_status
         authorize! @ordem_servico, to: :update_status?
 
-        if @ordem_servico.update(status_id: params[:status_id])
+        @ordem_servico.assign_attributes(status_id: params[:status_id])
+        if @ordem_servico.laudo_obrigatorio_pendente?
+          return render json: { error: OrdemServico::ERRO_LAUDO_OBRIGATORIO }, status: :unprocessable_entity
+        end
+
+        if @ordem_servico.save
           render json: @ordem_servico
         else
           render_validation_errors(@ordem_servico)

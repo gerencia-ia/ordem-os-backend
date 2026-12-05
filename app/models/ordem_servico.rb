@@ -3,6 +3,8 @@
 require "securerandom"
 
 class OrdemServico < ApplicationRecord
+  ERRO_LAUDO_OBRIGATORIO = "É obrigatório preencher o laudo técnico de todos os equipamentos antes de concluir a Ordem de Serviço."
+
   normalizes :descricao, :observacao, with: ->(s) { s&.strip }
 
   belongs_to :status, inverse_of: :ordem_servicos
@@ -56,10 +58,22 @@ class OrdemServico < ApplicationRecord
     update!(valor_total: total)
   end
 
+  def status_concluida?
+    [ "concluída", "concluida" ].include?(status&.nome&.downcase)
+  end
+
+  def laudo_obrigatorio_pendente?
+    return false unless will_save_change_to_status_id?
+    return false unless status_concluida?
+    return false unless ConfiguracaoSistema.instancia.os_exigir_laudo_conclusao
+
+    os_equipamentos.reject(&:marked_for_destruction?).any? { |oe| oe.laudo.blank? }
+  end
+
   private
 
   def notificar_conclusao
-    return unless [ "concluída", "concluida" ].include?(status&.nome&.downcase)
+    return unless status_concluida?
 
     Notificacoes::Disparar.os_concluida(ordem_servico: self)
   end

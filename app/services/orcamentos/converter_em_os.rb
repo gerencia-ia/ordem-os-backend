@@ -80,10 +80,18 @@ module Orcamentos
       if @params[:prioridade_id].present?
         Prioridade.find_by(id: @params[:prioridade_id]) || raise(Error, "Prioridade inválida")
       else
-        Prioridade.find_by("LOWER(descricao) = ?", "média") ||
+        prioridade_configurada ||
+          Prioridade.find_by("LOWER(descricao) = ?", "média") ||
           Prioridade.order(:id).first ||
           raise(Error, "Nenhuma prioridade cadastrada no sistema")
       end
+    end
+
+    def prioridade_configurada
+      prioridade_id = ConfiguracaoSistema.instancia.os_prioridade_padrao_id
+      return nil if prioridade_id.blank?
+
+      Prioridade.find_by(id: prioridade_id)
     end
 
     def resolver_tecnico_ids
